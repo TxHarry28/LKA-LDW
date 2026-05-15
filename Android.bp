@@ -1,0 +1,81 @@
+// Android.bp — Build rules for LKA_LDW ADAS project
+// AOSP build system (Soong). Run: m AdasService from AOSP root.
+
+// ---------------------------------------------------------------------------
+// Native shared library — LaneEngine + LkaController + NativeBridge (JNI)
+// Produces: libadas_native.so → loaded by System.loadLibrary("adas_native")
+// ---------------------------------------------------------------------------
+cc_library_shared {
+    name: "libadas_native",
+
+    srcs: [
+        "src/native/LaneEngine.cpp",
+        "src/native/LkaController.cpp",
+        "src/native/NativeBridge.cpp",
+    ],
+
+    // Header search path so LaneEngine.h and LkaController.h are found
+    local_include_dirs: ["src/native"],
+
+    shared_libs: [
+        "liblog",       // __android_log_print
+        "libandroid",   // ANativeWindow (if needed for camera surface)
+    ],
+
+    static_libs: [
+        // TFLite — add when integrating real ML inference
+        // "libtensorflowlite",
+    ],
+
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O2",
+        "-std=c++17",
+    ],
+
+    // Install into /vendor so it's available to privileged system services
+    vendor: true,
+}
+
+// ---------------------------------------------------------------------------
+// Java / AIDL Android app — the ADAS system service
+// Produces: AdasService.apk → installed as a privileged system app
+// ---------------------------------------------------------------------------
+android_app {
+    name: "AdasService",
+
+    srcs: [
+        "src/java/**/*.java",
+        "src/aidl/**/*.aidl",   // IAdasService.aidl — auto-generates Stub
+    ],
+
+    manifest: "AndroidManifest.xml",
+
+    // privileged: true → installed in /system/priv-app, can hold privileged permissions
+    privileged: true,
+
+    // platform_apis: true → compile against the full internal Android SDK
+    // Required for android.car.*, CarPropertyManager, VehiclePropertyIds, etc.
+    platform_apis: true,
+
+    // Link against android.car for VHAL / CarPropertyManager APIs
+    libs: [
+        "android.car",
+    ],
+
+    // Link the native .so we built above
+    jni_libs: [
+        "libadas_native",
+    ],
+
+    // Required for java.nio usage in camera frame handling
+    uses_libs: [],
+
+    certificate: "platform",    // signed with platform key (required for car permissions)
+
+    required: [
+        "libadas_native",       // ensure .so is installed alongside the APK
+    ],
+}

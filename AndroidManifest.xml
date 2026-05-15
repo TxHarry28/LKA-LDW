@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    AndroidManifest.xml — LKA_LDW ADAS project
+    Target: Android Automotive OS (AAOS), API 33
+    Board:  SIMCom SIM8966EA
+-->
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.oem.adas">
+
+    <!-- ===================================================================
+         PERMISSIONS
+         =================================================================== -->
+
+    <!-- Camera access for lane detection (FR-LDW-02) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- VHAL / Car API access -->
+    <uses-permission android:name="android.car.permission.CAR_SPEED" />
+    <uses-permission android:name="android.car.permission.CAR_POWERTRAIN" />
+    <uses-permission android:name="android.car.permission.CAR_STEERING" />
+    <uses-permission android:name="android.car.permission.CAR_VENDOR_EXTENSION" />
+
+    <!-- Foreground service — required for always-running ADAS pipeline -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <!-- Wake lock — prevents CPU sleep during active driving -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Audio alerts for LDW/LKA -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <!-- Write diagnostic logs to external storage -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
+    <!-- Receive boot complete broadcast to auto-start -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Required hardware features -->
+    <uses-feature android:name="android.hardware.camera" android:required="true" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <!-- ===================================================================
+         APPLICATION
+         =================================================================== -->
+    <application
+        android:label="@string/app_name"
+        android:persistent="true"
+        android:allowBackup="false"
+        android:directBootAware="true">
+
+        <!-- ---------------------------------------------------------------
+             AdasMainService — orchestrator, started at boot via init.adas.rc
+             Exposes IAdasService AIDL to HMI and diagnostic clients
+             --------------------------------------------------------------- -->
+        <service
+            android:name=".AdasMainService"
+            android:exported="true"
+            android:enabled="true"
+            android:persistent="true"
+            android:foregroundServiceType="camera">
+
+            <!-- AIDL intent filter — clients bind using this action -->
+            <intent-filter>
+                <action android:name="com.oem.adas.IAdasService" />
+            </intent-filter>
+        </service>
+
+        <!-- ---------------------------------------------------------------
+             LdwService — lane departure warning state machine + Camera2
+             Not exported — internal only, managed by AdasMainService
+             --------------------------------------------------------------- -->
+        <service
+            android:name=".LdwService"
+            android:exported="false"
+            android:enabled="true"
+            android:foregroundServiceType="camera" />
+
+        <!-- ---------------------------------------------------------------
+             LkaService — lane keeping assist state machine + EPS CAN output
+             Not exported — internal only, managed by AdasMainService
+             --------------------------------------------------------------- -->
+        <service
+            android:name=".LkaService"
+            android:exported="false"
+            android:enabled="true" />
+
+        <!-- ---------------------------------------------------------------
+             BootReceiver — starts AdasMainService on system boot
+             --------------------------------------------------------------- -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true"
+            android:directBootAware="true"
+            android:enabled="true">
+            <intent-filter android:priority="1000">
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+
+</manifest>

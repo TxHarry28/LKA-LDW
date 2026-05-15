@@ -1,0 +1,40 @@
+# init.adas.rc
+# Android Init Language — runs at boot before the framework.
+# Place this file in your device's BoardConfig and include it from device.mk:
+#   PRODUCT_COPY_FILES += init.adas.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.adas.rc
+
+# ---------------------------------------------------------------------------
+# CAN bus daemon — starts the CAN interface before ADAS services need it.
+# Provides the CAN socket that LkaService uses to send EPS torque commands.
+# ---------------------------------------------------------------------------
+service can_daemon /vendor/bin/can_daemon
+    class main
+    user vehicle_network
+    group vehicle_network
+    oneshot
+    # Restart if it crashes — EPS CAN must always be available
+    onrestart restart can_daemon
+
+# ---------------------------------------------------------------------------
+# CAN interface bring-up — runs once at boot to configure can0 (SIM8966EA)
+# Bitrate 500000 = standard automotive CAN HS (check your DBC for actual rate)
+# ---------------------------------------------------------------------------
+on boot
+    exec_background /vendor/bin/ip link set can0 type can bitrate 500000
+    exec_background /vendor/bin/ip link set can0 up
+
+# ---------------------------------------------------------------------------
+# ADAS watchdog property — AdasMainService sets this to "1" when healthy.
+# Checked by the platform watchdog to detect pipeline freeze.
+# ---------------------------------------------------------------------------
+on property:vendor.adas.watchdog=0
+    restart AdasService
+
+# ---------------------------------------------------------------------------
+# AdasService APK is started by BootReceiver (BOOT_COMPLETED broadcast).
+# The entry below ensures the native lib path is available to the service.
+# ---------------------------------------------------------------------------
+on post-fs-data
+    mkdir /data/vendor/adas 0770 system vehicle_network
+    mkdir /data/vendor/adas/logs 0770 system vehicle_network
+    mkdir /data/vendor/adas/dtc  0770 system vehicle_network
